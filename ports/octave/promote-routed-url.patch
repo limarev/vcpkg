@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -3,3 +3,3 @@
+ vcpkg_download_distfile(ARCHIVE
+-    URLS "https://ftpmirror.gnu.org/octave/octave-${VERSION}.tar.xz"
++    URLS "https://ftp.gnu.org/gnu/octave/octave-${VERSION}.tar.xz"
+          "https://ftp.gnu.org/gnu/octave/octave-${VERSION}.tar.xz"

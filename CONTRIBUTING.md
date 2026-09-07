@@ -43,4 +43,4 @@ Before merging the bot pull request, compare each replacement port with its new 
 
 ## Publish
 
-Use the `release.yml` workflow. Do not create or move release tags locally.
+Use the `release.yml` workflow. Its optional `tag` input is the bundle release tag, not an upstream vcpkg selector; when omitted, the bundle tag defaults to the value in `vcpkg-upstream-tag.txt`. The upstream tag is read only from that file. Do not create or move release tags locally.

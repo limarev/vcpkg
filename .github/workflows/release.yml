@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Upstream vcpkg tag
+        description: Bundle release tag (defaults to the value in vcpkg-upstream-tag.txt)
         required: false
         default: ""
         type: string
@@ -26,6 +26,8 @@ jobs:
 
   build:
     needs: test
+    env:
+      BUNDLE_TAG: ${{ inputs.tag || needs.test.outputs.upstream_tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -50,7 +52,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: microsoft/vcpkg
-          ref: ${{ inputs.tag || needs.test.outputs.upstream_tag }}
+          ref: ${{ needs.test.outputs.upstream_tag }}
           path: upstream
 
       - name: Bootstrap vcpkg on Unix
@@ -66,24 +68,27 @@ jobs:
           cmake \
             -DUPSTREAM_DIR="$PWD/upstream" \
             -DOVERLAY_PORTS_DIR="$PWD/ports" \
-            -DDST_DIR="$PWD/build/vcpkg-${{ inputs.tag || needs.test.outputs.upstream_tag }}-${{ matrix.asset }}" \
-            -DBASELINE='${{ inputs.tag || needs.test.outputs.upstream_tag }}' \
+            -DDST_DIR="$PWD/build/vcpkg-$BUNDLE_TAG-${{ matrix.asset }}" \
+            -DBASELINE='${{ needs.test.outputs.upstream_tag }}' \
             -DVCPKG_EXECUTABLE="$PWD/upstream/${{ matrix.executable }}" \
             -P filesystem_registry.cmake
 
       - name: Create archive
         run: |
-          archive="vcpkg-${{ inputs.tag || needs.test.outputs.upstream_tag }}-${{ matrix.asset }}.zip"
-          cmake -E chdir build cmake -E tar cf "../$archive" --format=zip "vcpkg-${{ inputs.tag || needs.test.outputs.upstream_tag }}-${{ matrix.asset }}"
+          archive="vcpkg-$BUNDLE_TAG-${{ matrix.asset }}.zip"
+          cmake -E chdir build cmake -E tar cf "../$archive" --format=zip "vcpkg-$BUNDLE_TAG-${{ matrix.asset }}"
 
       - uses: actions/upload-artifact@v7
         with:
           name: vcpkg-${{ matrix.asset }}
-          path: vcpkg-${{ inputs.tag || needs.test.outputs.upstream_tag }}-${{ matrix.asset }}.zip
+          path: vcpkg-${{ env.BUNDLE_TAG }}-${{ matrix.asset }}.zip
 
   publish:
     needs: [test, build]
     runs-on: ubuntu-latest
+    env:
+      BUNDLE_TAG: ${{ inputs.tag || needs.test.outputs.upstream_tag }}
+      UPSTREAM_TAG: ${{ needs.test.outputs.upstream_tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -98,7 +103,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag='${{ inputs.tag || needs.test.outputs.upstream_tag }}'
           notes_file="$RUNNER_TEMP/release-notes.md"
           cat > "$notes_file" <<'EOF'
           This is a self-contained, platform-specific vcpkg distribution. It combines the pinned upstream vcpkg release with this repository's replacement ports, port patches, download-proxy support, and an already-bootstrapped vcpkg executable. It is a ready-to-use vcpkg root, not a source patch or an overlay that must be applied to another checkout.
@@ -153,12 +157,12 @@ jobs:
           ```
           EOF
           printf '\nBuilt from `microsoft/vcpkg` `%s`. Customization commit: `%s`.\n' \
-            "$tag" "$GITHUB_SHA" >> "$notes_file"
-          git tag -f "$tag" "$GITHUB_SHA"
-          git push --force origin "refs/tags/$tag"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$tag" --notes-file "$notes_file"
+            "$UPSTREAM_TAG" "$GITHUB_SHA" >> "$notes_file"
+          git tag -f "$BUNDLE_TAG" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$BUNDLE_TAG"
+          if gh release view "$BUNDLE_TAG" >/dev/null 2>&1; then
+            gh release edit "$BUNDLE_TAG" --title "$BUNDLE_TAG" --notes-file "$notes_file"
           else
-            gh release create "$tag" --title "$tag" --notes-file "$notes_file"
+            gh release create "$BUNDLE_TAG" --title "$BUNDLE_TAG" --notes-file "$notes_file"
           fi
-          gh release upload "$tag" artifacts/* --clobber
+          gh release upload "$BUNDLE_TAG" artifacts/* --clobber

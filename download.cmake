@@ -93,8 +93,10 @@ list(GET download_status 1 status_message)
 if(NOT status_code EQUAL 0)
     message(CHECK_FAIL "${status_code} (${status_message})")
     file(REMOVE "${dst_file}")
-    message(VERBOSE "Downloader log:\n${download_log}")
-    message(FATAL_ERROR "Proxy download failed (${status_code}): ${status_message}")
+    message(FATAL_ERROR
+        "Proxy download failed (${status_code}): ${status_message}\n"
+        "Downloader log:\n${download_log}"
+    )
 endif()
 
 file(SIZE "${dst_file}" downloaded_size)

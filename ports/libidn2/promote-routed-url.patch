@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -3,3 +3,3 @@
+ vcpkg_download_distfile(ARCHIVE
+-    URLS "https://www.mirrorservice.org/sites/ftp.gnu.org/gnu/libidn/${IDN2_FILENAME}"
++    URLS "https://ftp.gnu.org/gnu/libidn/${IDN2_FILENAME}"
+          "https://ftp.gnu.org/gnu/libidn/${IDN2_FILENAME}"

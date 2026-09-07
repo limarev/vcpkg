@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -3,3 +3,3 @@
+ vcpkg_download_distfile(ARCHIVE
+-    URLS
++    URLS "https://ftp.gnu.org/gnu/libunistring/${LIBUNISTRING_FILENAME}"
+         "https://www.mirrorservice.org/sites/ftp.gnu.org/gnu/libunistring/${LIBUNISTRING_FILENAME}"

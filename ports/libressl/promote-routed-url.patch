@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -6,3 +6,3 @@
+     LIBRESSL_SOURCE_ARCHIVE
+-    URLS "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/${PORT}-${VERSION}.tar.gz"
++    URLS "https://github.com/libressl/portable/releases/download/v${VERSION}/${PORT}-${VERSION}.tar.gz"
+          "https://github.com/libressl/portable/releases/download/v${VERSION}/${PORT}-${VERSION}.tar.gz"

@@ -9,7 +9,7 @@ Read `AGENTS.md` and `vcpkg-upstream-tag.txt` first.
 
 ## Prepare upstream
 
-Reuse a clean external checkout when it is already at the tag recorded in `vcpkg-upstream-tag.txt`. Otherwise clone `https://github.com/microsoft/vcpkg.git` and check out the recorded tag. In CI, rely on `actions/checkout` to resolve and validate the selected tag; do not add separate tag validation. Do not clone or copy upstream into this repository.
+Reuse a clean external checkout when it is already at the tag recorded in `vcpkg-upstream-tag.txt`. Otherwise clone `https://github.com/microsoft/vcpkg.git` and check out the recorded tag. This file is the only source of the upstream tag; the release workflow's tag input identifies the bundle release instead. In CI, rely on `actions/checkout` to resolve and validate the upstream tag; do not add separate tag validation. Do not clone or copy upstream into this repository.
 
 Bootstrap with `bootstrap-vcpkg.sh -disableMetrics` on Unix-like systems or `bootstrap-vcpkg.bat -disableMetrics` on Windows when the executable is absent.
 
@@ -19,7 +19,7 @@ Use `git diff --name-only` to identify changed directories below `ports/`. Test 
 
 Use the checked-in test entry points rather than copying workflow shell fragments: `tests/validate-config.sh` and `tests/test-ports-linux.sh`.
 
-Validate every changed `vcpkg.json` with the pinned vcpkg executable. Ensure the directory and manifest package names match and that packaging-only changes increment `port-version`. A patch-only port directory must contain only `.patch` files.
+Validate every changed `vcpkg.json` with the pinned vcpkg executable. Ensure the directory and manifest package names match. A patch-only port directory must contain only `.patch` files.
 
 ## Test overlay ports
 

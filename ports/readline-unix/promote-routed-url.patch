@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -3,3 +3,3 @@
+     ARCHIVE
+-    URLS
++    URLS "https://ftp.gnu.org/gnu/readline/${filename}"
+         "https://ftpmirror.gnu.org/gnu/readline/${filename}"

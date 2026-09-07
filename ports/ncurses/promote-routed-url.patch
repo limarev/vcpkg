@@ -1,0 +1,7 @@
+--- a/portfile.cmake
++++ b/portfile.cmake
+@@ -2,3 +2,3 @@
+     ARCHIVE_PATH
+-    URLS
++    URLS "https://ftp.gnu.org/gnu/ncurses/ncurses-${VERSION}.tar.gz"
+         "https://invisible-mirror.net/archives/ncurses/ncurses-${VERSION}.tar.gz"
