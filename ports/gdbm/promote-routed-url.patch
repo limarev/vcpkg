@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -1,3 +1,3 @@
- vcpkg_download_distfile(ARCHIVE
--    URLS "https://ftpmirror.gnu.org/gdbm/gdbm-${VERSION}.tar.gz"
-+    URLS "https://ftp.gnu.org/gnu/gdbm/gdbm-${VERSION}.tar.gz"
-          "https://ftp.gnu.org/gnu/gdbm/gdbm-${VERSION}.tar.gz"

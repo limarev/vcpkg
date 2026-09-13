@@ -36,9 +36,7 @@
 +     while (!requests.perform(&left)) {
 --- a/portfile.cmake
 +++ b/portfile.cmake
-@@ -10,2 +10,5 @@
-     HEAD_REF main
+@@ -10,0 +11,3 @@
 +    PATCHES
 +        # Backport of alex-gv/minio-cpp@9c827a2, with a typed sleep duration.
 +        fix-select-without-active-sockets-source.patch
- )

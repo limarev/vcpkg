@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -22,3 +22,3 @@
- vcpkg_download_distfile(ARCHIVE
--    URLS "https://ftpmirror.gnu.org/gnu/libiconv/libiconv-${VERSION}.tar.gz"
-+    URLS "https://ftp.gnu.org/gnu/libiconv/libiconv-${VERSION}.tar.gz"
-          "https://ftp.gnu.org/gnu/libiconv/libiconv-${VERSION}.tar.gz"

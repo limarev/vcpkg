@@ -15,8 +15,6 @@
 +   /* Indexing operator. Return a reference to an Argument object
 --- a/portfile.cmake
 +++ b/portfile.cmake
-@@ -8,2 +8,4 @@
-     HEAD_REF master
+@@ -8,0 +9,2 @@
 +    PATCHES
 +        add-getter-for-program-name-source.patch
- )

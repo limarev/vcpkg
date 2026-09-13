@@ -1,6 +1,5 @@
 --- a/portfile.cmake
 +++ b/portfile.cmake
-@@ -1 +1,3 @@
+@@ -0,0 +1,2 @@
 +vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 +
- if(EXISTS "${CURRENT_INSTALLED_DIR}/share/libressl/copyright"

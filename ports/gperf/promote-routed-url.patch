@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -4,3 +4,3 @@
- vcpkg_download_distfile(ARCHIVE
--    URLS
-+    URLS "https://ftp.gnu.org/pub/gnu/gperf/gperf-${VERSION}.tar.gz"
-         "https://ftpmirror.gnu.org/gnu/gperf/gperf-${VERSION}.tar.gz"

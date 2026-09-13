@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -15,3 +15,3 @@
- vcpkg_download_distfile(ARCHIVE
--    URLS "https://ftpmirror.gnu.org/gnu/gettext/gettext-${VERSION}.tar.gz"
-+    URLS "https://ftp.gnu.org/pub/gnu/gettext/gettext-${VERSION}.tar.gz"
-          "https://ftp.gnu.org/pub/gnu/gettext/gettext-${VERSION}.tar.gz"

@@ -55,6 +55,28 @@ jobs:
           ref: ${{ needs.test.outputs.upstream_tag }}
           path: upstream
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Generate and apply upstream patches
+        run: |
+          go run ./patchgen downloads \
+            -upstream upstream \
+            -output downloaded-patch-ports.patch
+          go run ./patchgen routes \
+            -upstream upstream \
+            -routes routes.txt \
+            -output url-promotions.patch
+
+          for patch in downloaded-patch-ports.patch url-promotions.patch; do
+            if [[ -s "$patch" ]]; then
+              git -C upstream apply --unidiff-zero --whitespace=nowarn "../$patch"
+            fi
+          done
+
       - name: Bootstrap vcpkg on Unix
         if: runner.os != 'Windows'
         run: ./upstream/bootstrap-vcpkg.sh -disableMetrics
@@ -150,7 +172,7 @@ jobs:
           cat >> "$notes_file" <<'EOF'
           ```
 
-          Each line contains an HTTPS source origin and its proxy path, separated by one space. For example, add a new route for `https://downloads.example.com` with:
+          Each line contains an HTTPS source origin and its proxy path, separated by one space. Routes are matched from top to bottom, so a more specific origin must appear above any less specific origin that is its prefix. For example, add a new route for `https://downloads.example.com` with:
 
           ```sh
           printf '%s\n' 'https://downloads.example.com repo/example' >> "$VCPKG_ROOT/scripts/routes.txt"

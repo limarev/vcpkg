@@ -42,6 +42,28 @@ jobs:
           ref: ${{ needs.configuration.outputs.upstream_tag }}
           path: upstream
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Generate and apply upstream patches
+        run: |
+          go run ./patchgen downloads \
+            -upstream upstream \
+            -output downloaded-patch-ports.patch
+          go run ./patchgen routes \
+            -upstream upstream \
+            -routes routes.txt \
+            -output url-promotions.patch
+
+          for patch in downloaded-patch-ports.patch url-promotions.patch; do
+            if [[ -s "$patch" ]]; then
+              git -C upstream apply --unidiff-zero --whitespace=nowarn "../$patch"
+            fi
+          done
+
       - name: Bootstrap vcpkg
         run: ./upstream/bootstrap-vcpkg.sh -disableMetrics
 

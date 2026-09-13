@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -6,3 +6,3 @@
-     ARCHIVE
--    URLS
-+    URLS "https://ftp.gnu.org/gnu/gmp/gmp-${VERSION}.tar.xz"
-         "https://ftpmirror.gnu.org/gmp/gmp-${VERSION}.tar.xz"

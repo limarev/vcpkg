@@ -18,8 +18,6 @@ pinned upstream registry. Directories containing a `vcpkg.json` and
 Functional and source customizations:
 
 - `argparse`: adds `get_program_name()`.
-- `boost-build`: installs the bundled Boost license without a separate download.
-- `boost-cmake`: installs the bundled Boost license without a separate download.
 - `https-client`: packages `alex-gv/https_client`.
 - `libpq`: downloads PostgreSQL from its GitHub source archive.
 - `minio-cpp`: backports the no-active-sockets fix onto upstream commit `bc08d87`.
@@ -28,16 +26,48 @@ Functional and source customizations:
 
 Proxy-routing customizations promote a fallback URL covered by [`routes.txt`](routes.txt)
 to the first position in the upstream port's download list. They currently cover
-`cgicc`, `gdbm`, `gettext`, `gettext-libintl`, `glpk`, `gmp`, `gperf`, `gsasl`,
-`gsl`, `guile`, `libiconv`, `libidn2`, `libltdl`, `libmicrohttpd`, `libosip2`,
-`libressl`, `libtasn1`, `libunistring`, `mpc`, `mpfr`, `ncurses`, `octave`,
-`readline-unix`, and `vcpkg-make`.
+`libressl`, `mpfr`, and `ncurses`. GNU mirror URLs covered directly by the route
+table do not need URL-order patches.
 
-The repository skills under [`.agents/skills/`](.agents/skills) can audit the
-pinned upstream registry for routed fallback URLs, write the findings to
-`packages.txt`, and generate one minimal patch per affected port. Regenerate the
-audit whenever the pinned upstream tag or `routes.txt` changes; treat
-`packages.txt` as the input list for patch generation, not as a registry.
+The Go utility's separate `routes` command scans the pinned upstream
+registry, finds download lists whose first URL is unrouted but a later URL is
+covered by `routes.txt`, and creates one combined URL-promotion patch:
+
+```sh
+go run ./patchgen routes \
+    -upstream upstream \
+    -routes routes.txt \
+    -output url-promotions.patch
+```
+
+No intermediate package list is required. The generated URL-promotion hunks have
+zero context lines and are checked and applied with `git apply --unidiff-zero`.
+
+## Bundle downloaded port files
+
+The Go utility scans every upstream `portfile.cmake`, downloads each selected
+patch, diff, or text file, verifies its SHA512, and creates one patch that adds
+the files to their ports and replaces each download call with a local path:
+
+```sh
+go run ./patchgen downloads \
+    -upstream upstream \
+    -output downloaded-patch-ports.patch \
+    -jobs 8
+```
+
+When one download call lists multiple URLs, the utility uses only its first
+record. It does not fall back to another URL; a download or SHA512 failure stops
+the run.
+
+The generated text hunks contain zero context lines. Apply the result with:
+
+```sh
+git apply --unidiff-zero downloaded-patch-ports.patch
+```
+
+The utility only creates the patch and prints commands for checking and applying
+it. Patch compatibility is covered by the utility's Go tests.
 
 ## Local port test
 
@@ -52,8 +82,9 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) or invoke the repository's `vcpkg-local
 GitHub Actions delegates validation to the executable scripts under [`tests/`](tests), so the same checks can be run locally.
 
 Test every port with a functional or source patch. The proxy-routing patches all
-make the same mechanical URL-order change, so testing `vcpkg-make` through the
-proxy is sufficient to represent that group.
+make the same mechanical URL-order change, so testing `mpfr` through the proxy is
+sufficient to represent that group. The `vcpkg-make` build exercises a GNU mirror
+URL now covered directly by the route table.
 
 To start only the local test proxy:
 
@@ -73,7 +104,13 @@ The downloader is configured as a vcpkg `x-script` asset source. Pass the proxy 
 export X_VCPKG_ASSET_SOURCES="clear;x-script,cmake -DURL={url} -DSHA512={sha512} -DDST_FILE={dst} -DPROXY_URL=https://proxy.example.com -DPROXY_USERNAME=user -DPROXY_PASSWORD=secret -DTLS_VERIFY=ON -DPROXY_ROUTES=$VCPKG_ROOT/scripts/routes.txt -P $VCPKG_ROOT/scripts/download.cmake;x-block-origin"
 ```
 
-`PROXY_URL` is the proxy base URL. `PROXY_ROUTES` accepts the path to a route file; each non-empty line contains an HTTPS origin and its proxy path separated by one space. The distribution's routes are defined in [`routes.txt`](routes.txt).
+`PROXY_URL` is the proxy base URL. `PROXY_ROUTES` accepts the path to a route file; each non-empty line contains an HTTPS origin and its proxy path separated by one space. Routes are matched from top to bottom, so a more specific origin must appear above any less specific origin that is its prefix. The distribution's routes are defined in [`routes.txt`](routes.txt).
+
+The proxy serves recognized archive paths under prefixes generated from
+`routes.txt`. It returns HTTP 404 for non-archive paths and for paths outside
+those configured routes. This policy is enforced by the proxy, not by
+`download.cmake`. Compound tar archives such as `.tar.gz`, `.tar.bz2`,
+`.tar.xz`, and `.tar.zst` are accepted through their compression suffix.
 
 ## Releases
 

@@ -22,15 +22,21 @@ awk 'NF != 2 || $0 !~ /^[^ ]+ [^ ]+$/ { exit 1 }' routes.txt \
     || fail "routes.txt must contain exactly one space-delimited origin and path per line"
 route_count="$(wc -l < routes.txt | tr -d ' ')"
 unique_origins="$(cut -d ' ' -f 1 routes.txt | sort -u | wc -l | tr -d ' ')"
-unique_paths="$(cut -d ' ' -f 2 routes.txt | sort -u | wc -l | tr -d ' ')"
 [[ "$route_count" == "$unique_origins" ]] || fail "routes.txt contains duplicate origins"
-[[ "$route_count" == "$unique_paths" ]] || fail "routes.txt contains duplicate proxy paths"
 
+route_origins=()
 while IFS=' ' read -r origin path; do
     [[ "$origin" =~ ^https://[^/]+(/[^/]+)*$ ]] || fail "invalid route origin: $origin"
     [[ "$path" =~ ^[^/]+(/[^/]+)*$ ]] || fail "invalid proxy path: $path"
+
+    for less_specific_origin in "${route_origins[@]-}"; do
+        [[ -n "$less_specific_origin" ]] || continue
+        [[ "$origin" != "$less_specific_origin/"* ]] \
+            || fail "more specific route $origin must precede $less_specific_origin"
+    done
+    route_origins+=("$origin")
 done < routes.txt
-echo "  $route_count unique HTTPS origins and proxy paths"
+echo "  $route_count unique HTTPS origins"
 
 echo "Checking port customization layout"
 replacement_count=0
@@ -54,6 +60,11 @@ for customization_dir in ports/*; do
         patches=("$customization_dir"/*.patch)
         [[ ${#patches[@]} -gt 0 && ${#entries[@]} -eq ${#patches[@]} ]] \
             || fail "$customization_dir must contain only .patch files"
+        for patch_file in "${patches[@]}"; do
+            if grep -q '^ ' "$patch_file"; then
+                fail "$patch_file contains unified-diff context"
+            fi
+        done
         ((patch_count += ${#patches[@]}))
     fi
 done

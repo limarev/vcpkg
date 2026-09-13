@@ -89,7 +89,7 @@ foreach(port_name IN LISTS overlay_entries)
             execute_process(
                 COMMAND "${CMAKE_COMMAND}" -E env
                     "GIT_DIR=${DST_DIR}/ports/${port_name}/.git-disabled"
-                    "${GIT_EXECUTABLE}" apply --no-index --ignore-space-change --whitespace=nowarn "${patch}"
+                    "${GIT_EXECUTABLE}" apply --no-index --unidiff-zero --ignore-space-change --whitespace=nowarn "${patch}"
                 WORKING_DIRECTORY "${DST_DIR}/ports/${port_name}"
                 RESULT_VARIABLE patch_result
                 OUTPUT_VARIABLE patch_output

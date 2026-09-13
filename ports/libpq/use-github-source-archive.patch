@@ -1,9 +1,9 @@
 --- a/portfile.cmake
 +++ b/portfile.cmake
-@@ -1,6 +1,7 @@
+@@ -0,0 +1,2 @@
 +string(REPLACE "." "_" POSTGRES_TAG "REL_${VERSION}")
 +
- vcpkg_download_distfile(ARCHIVE
+@@ -2,4 +4,3 @@
 -    URLS "https://ftp.postgresql.org/pub/source/v${VERSION}/postgresql-${VERSION}.tar.bz2"
 -         "https://www.mirrorservice.org/sites/ftp.postgresql.org/source/v${VERSION}/postgresql-${VERSION}.tar.bz2"
 -    FILENAME "postgresql-${VERSION}.tar.bz2"
@@ -11,4 +11,3 @@
 +    URLS "https://github.com/postgres/postgres/archive/refs/tags/${POSTGRES_TAG}.zip"
 +    FILENAME "postgresql-${VERSION}.zip"
 +    SHA512 98766bebd91d1353929690f88904ff8dadc053598bd806b760306964a3854a0f4b74adf8254af49fde998de208ad714deebee6d9d4b566fa3f9ee761d8b212d8
- )

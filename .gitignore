@@ -2,3 +2,6 @@
 /out/
 /.cache/
 /.DS_Store
+/upstream
+downloaded-patch-ports.patch
+url-promotions.patch

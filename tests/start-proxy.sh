@@ -42,6 +42,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+resolver="$(docker run --rm --entrypoint awk nginx:alpine \
+    '/^nameserver[[:space:]]+/{print $2; exit}' /etc/resolv.conf)"
+if [[ ! "$resolver" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    echo "Could not determine an IPv4 DNS resolver for the proxy container." >&2
+    exit 1
+fi
+
 {
     echo 'server {'
     echo '  listen 8443 ssl;'
@@ -51,17 +58,32 @@ trap cleanup EXIT
     echo '  auth_basic_user_file /etc/nginx/.htpasswd;'
     echo '  recursive_error_pages on;'
     echo '  proxy_intercept_errors on;'
+    echo '  error_page 301 302 303 307 308 = @follow_redirect;'
     echo '  proxy_set_header Authorization "";'
+    echo "  resolver $resolver ipv6=off;"
     echo '  proxy_ssl_server_name on;'
     echo '  proxy_headers_hash_max_size 8192;'
     echo '  proxy_buffer_size 128k;'
     echo '  proxy_buffers 8 256k;'
     echo '  proxy_busy_buffers_size 256k;'
+    proxy_paths=""
     while IFS=' ' read -r source_origin proxy_path; do
         [[ -n "$source_origin" ]] || continue
-        echo "  location /$proxy_path/ { proxy_pass $source_origin/; }"
+        case " $proxy_paths " in
+            *" $proxy_path "*) continue ;;
+        esac
+        proxy_paths="$proxy_paths $proxy_path"
+        echo "  location /$proxy_path/ {"
+        echo '    if ($uri !~* "\.(7z|a|apk|ar|bz|bz2|cab|cpio|crate|deb|gem|grz|gz|iso|jar|lha|lrz|lz|lz4|lzh|lzma|lzo|mtree|nupkg|pax|paxr|pkg|rar|raw|rpm|tar|tbz|tbz2|tgz|tlz|txz|tzst|uu|war|warc|whl|xar|xz|z|zip|zst)(/download)?$") { return 404; }'
+        echo '    limit_except GET { deny all; }'
+        echo "    proxy_pass $source_origin/;"
+        echo '  }'
     done < "$routes"
-    echo '  location @follow_redirect { set $redirect_url $upstream_http_location; proxy_pass $redirect_url; }'
+    echo '  location @follow_redirect {'
+    echo '    set $redirect_url $upstream_http_location;'
+    echo '    proxy_pass $redirect_url;'
+    echo '  }'
+    echo '  location / { return 404; }'
     echo '}'
 } >"$nginx_dir/proxy.conf"
 

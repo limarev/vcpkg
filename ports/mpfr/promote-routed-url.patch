@@ -1,7 +1,0 @@
---- a/portfile.cmake
-+++ b/portfile.cmake
-@@ -3,3 +3,3 @@
- vcpkg_download_distfile(ARCHIVE
--    URLS "http://www.mpfr.org/mpfr-${VERSION}/mpfr-${VERSION}.tar.xz" "https://ftp.gnu.org/gnu/mpfr/mpfr-${VERSION}.tar.xz"
-+    URLS "https://ftp.gnu.org/gnu/mpfr/mpfr-${VERSION}.tar.xz"
-     FILENAME "mpfr-${VERSION}.tar.xz"

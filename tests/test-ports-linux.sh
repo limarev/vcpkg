@@ -49,19 +49,33 @@ echo 'https://raw.githubusercontent.com repo/extras/github_raw' >>"$routes"
 
 container_name="$("$repo_root/tests/start-proxy.sh" "$routes" "$proxy_url" "$test_dir")"
 
+nonarchive_status="$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' \
+    --user user:secret \
+    "$proxy_url/repo/extras/github_api/p-ranav/argparse/README.txt")"
+[[ "$nonarchive_status" == 404 ]] || {
+    echo "Proxy returned HTTP $nonarchive_status instead of 404 for a non-archive path" >&2
+    exit 1
+}
+
+unrouted_status="$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' \
+    --user user:secret \
+    "$proxy_url/not-routed/source.tar.gz")"
+[[ "$unrouted_status" == 404 ]] || {
+    echo "Proxy returned HTTP $unrouted_status instead of 404 for an unrouted path" >&2
+    exit 1
+}
+
 asset_sources="clear;x-script,cmake -DURL={url} -DSHA512={sha512} -DDST_FILE={dst} -DPROXY_URL=$proxy_url -DPROXY_USERNAME=user -DPROXY_PASSWORD=secret -DTLS_VERIFY=OFF -DPROXY_ROUTES=$routes -P $downloader;x-block-origin"
 export X_VCPKG_ASSET_SOURCES="$asset_sources"
 
 # Dynamic-only ports enforce their required linkage while their portfiles run.
 "$vcpkg" install \
     argparse \
-    boost-build \
-    boost-cmake \
     https-client \
-    openssl \
     libpq \
     minio-cpp \
     mip-protection-sdk \
+    libunistring \
     vcpkg-make \
     --triplet=x64-linux \
     --vcpkg-root="$bundle_dir" \

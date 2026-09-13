@@ -31,7 +31,7 @@ tests/test-ports-linux.sh /path/to/vcpkg
 
 ## Change proxy routing
 
-Edit `routes.txt`; do not duplicate route definitions in CMake or workflow files. Run `tests/test-ports-linux.sh /path/to/vcpkg` after every route or downloader change; it tests the proxy and builds the overlay ports through it. Credentials belong in environment variables and must not be committed.
+Edit `routes.txt`; do not duplicate route definitions in CMake or workflow files. Route matching is top-to-bottom, so place more specific origins above less specific origins that are their prefixes. Run `tests/test-ports-linux.sh /path/to/vcpkg` after every route or downloader change; it tests the proxy and builds the overlay ports through it. Credentials belong in environment variables and must not be committed.
 
 ## Update upstream vcpkg
 
