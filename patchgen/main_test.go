@@ -23,14 +23,14 @@ vcpkg_download_distfile(ARCHIVE
 vcpkg_download_distfile(PATCH_ONE
     URLS "https://first.test/${VERSION}/x.patch?full_index=1" "https://second.test/x.patch"
     FILENAME "x-${VERSION}.patch"
-    SHA512 aaa
-) # first URL only
+    SHA512 aaa) # first URL only (keep this comment out of the call)
 # a semicolon in a comment; must not change physical line numbers
 vcpkg_download_distfile(DIFF_TWO
-    URLS [=[https://example.test/y]=]
+    URLS [=[https://example.test/y(1)]=] # ) does not end the call
     FILENAME y.data
     SHA512 bbb
 )
+vcpkg_download_distfile(PATCH_THREE URLS https://example.test/z.patch FILENAME z.patch SHA512 ccc)
 `
 	if err := os.WriteFile(portfile, []byte(portfileContents), 0o644); err != nil {
 		t.Fatal(err)
@@ -42,16 +42,51 @@ vcpkg_download_distfile(DIFF_TWO
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(records) != 2 {
-		t.Fatalf("got %d records, want 2", len(records))
+	if len(records) != 3 {
+		t.Fatalf("got %d records, want 3", len(records))
 	}
 	first := records[0]
-	if first.url != "https://first.test/1.2.3/x.patch?full_index=1" || first.filename != "x-${VERSION}.patch" || first.start != 7 || first.count != 5 {
+	if first.url != "https://first.test/1.2.3/x.patch?full_index=1" || first.filename != "x-${VERSION}.patch" || first.sha512 != "aaa" || first.start != 7 || first.count != 4 {
 		t.Fatalf("unexpected first record: %#v", first)
 	}
 	second := records[1]
-	if second.variable != "DIFF_TWO" || second.start != 13 || second.count != 5 {
+	if second.variable != "DIFF_TWO" || second.url != "https://example.test/y(1)" || second.start != 12 || second.count != 5 {
 		t.Fatalf("unexpected second record: %#v", second)
+	}
+	third := records[2]
+	if third.variable != "PATCH_THREE" || third.sha512 != "ccc" || third.start != 17 || third.count != 1 {
+		t.Fatalf("unexpected third record: %#v", third)
+	}
+}
+
+func TestScanPortfileKeepsUnquotedFmtPatchQuery(t *testing.T) {
+	const url = "https://github.com/fmtlib/fmt/commit/588b3a0f8f6a8bcf2a959cae882d5b2703e86737.patch?full_index=1"
+	const checksum = "afda8fdfcdcb4b0dd5df4d4dae96a57a85fb9c4b65d0b49d51258f0913d4aed93ed146ebf96ed7b277490b1dde6c7117f43332013071441a96c3147520de8368"
+	path := filepath.Join(t.TempDir(), "portfile.cmake")
+	contents := `vcpkg_download_distfile(FMT_BACKPORT_4813_PATCH
+    URLS ` + url + `
+    FILENAME fmt-backport-4813.patch
+    SHA512 ` + checksum + `
+)
+`
+	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	records, err := scanPortfile("fmt", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := record{
+		port:     "fmt",
+		variable: "FMT_BACKPORT_4813_PATCH",
+		url:      url,
+		filename: "fmt-backport-4813.patch",
+		sha512:   checksum,
+		start:    1,
+		count:    5,
+	}
+	if len(records) != 1 || records[0] != want {
+		t.Fatalf("got %#v, want %#v", records, want)
 	}
 }
 
@@ -146,6 +181,36 @@ func TestRunRequiresACommand(t *testing.T) {
 	}
 }
 
+func TestRunDownloadsCreatesEmptyPatchWhenNoDownloadsAreSelected(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	root := t.TempDir()
+	portDir := filepath.Join(root, "ports", "example")
+	if err := os.MkdirAll(portDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	portfile := `vcpkg_download_distfile(RUNTIME
+    URLS "https://example.test/runtime.dll"
+    FILENAME "runtime.dll"
+    SHA512 "checksum")
+`
+	if err := os.WriteFile(filepath.Join(portDir, "portfile.cmake"), []byte(portfile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(root, "downloads.patch")
+	if err := run([]string{"downloads", "-upstream", root, "-output", output}); err != nil {
+		t.Fatal(err)
+	}
+	patch, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patch) != 0 {
+		t.Fatalf("expected an empty patch, got %q", patch)
+	}
+}
+
 func TestRunRoutesCreatesCombinedPatch(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -157,7 +222,7 @@ func TestRunRoutesCreatesCombinedPatch(t *testing.T) {
 		if err := os.MkdirAll(directory, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		contents := "before\nvcpkg_download_distfile(ARCHIVE\n  URLS https://origin.test/" + port + "\n    https://routed.test/" + port + "\n  FILENAME source.tar.gz\n  SHA512 checksum\n)\nafter\n"
+		contents := "before\nvcpkg_download_distfile(ARCHIVE\n  URLS https://origin.test/" + port + "\n    https://routed.test/" + port + "\n  FILENAME source.tar.gz\n  SHA512 \"checksum\") # closing parenthesis follows the checksum\nafter\n"
 		if err := os.WriteFile(filepath.Join(directory, "portfile.cmake"), []byte(contents), 0o644); err != nil {
 			t.Fatal(err)
 		}

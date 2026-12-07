@@ -26,6 +26,10 @@ type record struct {
 	port, variable, url, filename, sha512 string
 	start, count                          int
 }
+type downloadCall struct {
+	words        []string
+	start, count int
+}
 
 type edit struct {
 	start, count int
@@ -41,8 +45,7 @@ var (
 	nameRE         = regexp.MustCompile(`^[A-Za-z0-9_.+-]+$`)
 	variableRE     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	placeholderRE  = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
-	downloadCallRE = regexp.MustCompile(`^[\t ]*vcpkg_download_distfile[\t ]*\(`)
-	downloadEndRE  = regexp.MustCompile(`^[\t ]*\)[\t ]*(#.*)?$`)
+	downloadCallRE = regexp.MustCompile(`(?m)^[\t ]*vcpkg_download_distfile[\t ]*\(`)
 	selectedFileRE = regexp.MustCompile(`(?i)\.(patch|diff|txt)(\?|$)`)
 	urlSchemeRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 	httpClient     = newHTTPClient()
@@ -337,52 +340,26 @@ func scanPromotions(upstream string, origins []string) ([]promotionEntry, int, i
 }
 
 func scanPromotionPortfile(path string, origins []string) (string, int, error) {
-	contents, err := os.ReadFile(path)
+	calls, err := readDownloadCalls(path)
 	if err != nil {
 		return "", 0, err
 	}
-	lines := bytes.SplitAfter(contents, []byte{'\n'})
-	var call [][]byte
-	start := 0
 	matchedURL := ""
 	urlListCount := 0
-	for index, rawLine := range lines {
-		line := bytes.TrimSuffix(bytes.TrimSuffix(rawLine, []byte{'\n'}), []byte{'\r'})
-		if call == nil {
-			if !downloadCallRE.Match(line) {
-				continue
-			}
-			start = index + 1
-		}
-		call = append(call, line)
-		if !downloadEndRE.Match(line) {
-			continue
-		}
-		match, lists, err := promotionFromCall(bytes.Join(call, []byte{'\n'}), origins)
+	for _, call := range calls {
+		match, lists, err := promotionFromCall(call.words, origins)
 		if err != nil {
-			return "", 0, fmt.Errorf("line %d: %w", start, err)
+			return "", 0, fmt.Errorf("line %d: %w", call.start, err)
 		}
 		urlListCount += lists
 		if matchedURL == "" {
 			matchedURL = match
 		}
-		call = nil
-	}
-	if call != nil {
-		return "", 0, fmt.Errorf("line %d: unterminated vcpkg_download_distfile()", start)
 	}
 	return matchedURL, urlListCount, nil
 }
 
-func promotionFromCall(call []byte, origins []string) (string, int, error) {
-	opening, closing := bytes.IndexByte(call, '('), bytes.LastIndexByte(call, ')')
-	if opening < 0 || closing <= opening {
-		return "", 0, errors.New("malformed vcpkg_download_distfile()")
-	}
-	words, err := cmakeWords(call[opening+1 : closing])
-	if err != nil {
-		return "", 0, err
-	}
+func promotionFromCall(words, origins []string) (string, int, error) {
 	endKeywords := map[string]bool{
 		"ALWAYS_REDOWNLOAD": true,
 		"FILENAME":          true,
@@ -512,51 +489,54 @@ func scanPortfiles(upstream string) ([]record, int, error) {
 }
 
 func scanPortfile(port, path string) ([]record, error) {
-	contents, err := os.ReadFile(path)
+	calls, err := readDownloadCalls(path)
 	if err != nil {
 		return nil, err
 	}
-	lines := bytes.SplitAfter(contents, []byte{'\n'})
 	var records []record
-	var call [][]byte
-	start := 0
-	for index, rawLine := range lines {
-		line := bytes.TrimSuffix(bytes.TrimSuffix(rawLine, []byte{'\n'}), []byte{'\r'})
-		if call == nil {
-			if !downloadCallRE.Match(line) {
-				continue
-			}
-			start = index + 1
-		}
-		call = append(call, line)
-		if !downloadEndRE.Match(line) {
-			continue
-		}
-		rec, selected, err := parseDownloadCall(port, filepath.Dir(path), call, start)
+	for _, call := range calls {
+		rec, selected, err := parseDownloadCall(port, filepath.Dir(path), call)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", start, err)
+			return nil, fmt.Errorf("line %d: %w", call.start, err)
 		}
 		if selected {
 			records = append(records, rec)
 		}
-		call = nil
-	}
-	if call != nil {
-		return nil, fmt.Errorf("line %d: unterminated vcpkg_download_distfile()", start)
 	}
 	return records, nil
 }
 
-func parseDownloadCall(port, portDir string, lines [][]byte, start int) (record, bool, error) {
-	call := bytes.Join(lines, []byte{'\n'})
-	opening, closing := bytes.IndexByte(call, '('), bytes.LastIndexByte(call, ')')
-	if opening < 0 || closing <= opening {
-		return record{}, false, errors.New("malformed vcpkg_download_distfile()")
-	}
-	words, err := cmakeWords(call[opening+1 : closing])
+func readDownloadCalls(path string) ([]downloadCall, error) {
+	contents, err := os.ReadFile(path)
 	if err != nil {
-		return record{}, false, err
+		return nil, err
 	}
+	var calls []downloadCall
+	line := 1
+	for {
+		match := downloadCallRE.FindIndex(contents)
+		if match == nil {
+			return calls, nil
+		}
+		line += bytes.Count(contents[:match[0]], []byte{'\n'})
+		args := contents[match[1]:]
+		words, end, err := cmakeCallWords(args)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %w", line, err)
+		}
+		count := 1 + bytes.Count(args[:end], []byte{'\n'})
+		calls = append(calls, downloadCall{words, line, count})
+		nextLine := bytes.IndexByte(args[end:], '\n')
+		if nextLine < 0 {
+			return calls, nil
+		}
+		contents = args[end+nextLine+1:]
+		line += count
+	}
+}
+
+func parseDownloadCall(port, portDir string, call downloadCall) (record, bool, error) {
+	words := call.words
 	if len(words) == 0 || !variableRE.MatchString(words[0]) {
 		return record{}, false, errors.New("missing or invalid output variable")
 	}
@@ -606,11 +586,14 @@ func parseDownloadCall(port, portDir string, lines [][]byte, start int) (record,
 	if err != nil {
 		return record{}, false, fmt.Errorf("URL: %w", err)
 	}
-	return record{port, words[0], url, filename, checksum, start, len(lines)}, true, nil
+	return record{port, words[0], url, filename, checksum, call.start, call.count}, true, nil
 }
 
-func cmakeWords(input []byte) ([]string, error) {
+// cmakeCallWords reads arguments after the opening parenthesis and returns
+// the byte offset immediately after the matching closing parenthesis.
+func cmakeCallWords(input []byte) ([]string, int, error) {
 	var words []string
+	depth := 1
 	for index := 0; index < len(input); {
 		for index < len(input) && (input[index] == ' ' || input[index] == '\t' || input[index] == '\r' || input[index] == '\n') {
 			index++
@@ -618,12 +601,20 @@ func cmakeWords(input []byte) ([]string, error) {
 		if index == len(input) {
 			break
 		}
-		if input[index] == '#' {
-			for index < len(input) && input[index] != '\n' {
-				index++
+		if input[index] == ')' || input[index] == '(' {
+			if input[index] == ')' {
+				depth--
+				if depth == 0 {
+					return words, index + 1, nil
+				}
+			} else {
+				depth++
 			}
+			words = append(words, string(input[index]))
+			index++
 			continue
 		}
+		comment := input[index] == '#'
 		if input[index] == '"' {
 			index++
 			var word strings.Builder
@@ -635,36 +626,53 @@ func cmakeWords(input []byte) ([]string, error) {
 				index++
 			}
 			if index == len(input) {
-				return nil, errors.New("unterminated quoted argument")
+				return nil, 0, errors.New("unterminated quoted argument")
 			}
 			words = append(words, word.String())
 			index++
 			continue
 		}
-		if input[index] == '[' {
+		bracket := index
+		if comment {
+			bracket++
+		}
+		if bracket < len(input) && input[bracket] == '[' {
 			equals := 0
-			for index+1+equals < len(input) && input[index+1+equals] == '=' {
+			for bracket+1+equals < len(input) && input[bracket+1+equals] == '=' {
 				equals++
 			}
-			if index+1+equals < len(input) && input[index+1+equals] == '[' {
-				begin := index + equals + 2
+			if bracket+1+equals < len(input) && input[bracket+1+equals] == '[' {
+				begin := bracket + equals + 2
 				closing := []byte("]" + strings.Repeat("=", equals) + "]")
 				end := bytes.Index(input[begin:], closing)
 				if end < 0 {
-					return nil, errors.New("unterminated bracket argument")
+					return nil, 0, errors.New("unterminated bracket argument or comment")
 				}
-				words = append(words, string(input[begin:begin+end]))
+				if !comment {
+					words = append(words, string(input[begin:begin+end]))
+				}
 				index = begin + end + len(closing)
 				continue
 			}
 		}
+		if comment {
+			newline := bytes.IndexByte(input[index:], '\n')
+			if newline < 0 {
+				break
+			}
+			index += newline + 1
+			continue
+		}
 		begin := index
-		for index < len(input) && !bytes.ContainsRune([]byte(" \t\r\n#"), rune(input[index])) {
+		for index < len(input) && !bytes.ContainsRune([]byte(" \t\r\n#()"), rune(input[index])) {
+			if input[index] == '\\' && index+1 < len(input) {
+				index++
+			}
 			index++
 		}
 		words = append(words, string(input[begin:index]))
 	}
-	return words, nil
+	return nil, 0, errors.New("unterminated vcpkg_download_distfile()")
 }
 
 func resolveVariables(portDir, value string) (string, error) {
@@ -874,6 +882,9 @@ func gitDiff(git, workRoot, output string, contextLines int, binary bool) error 
 	cmd := exec.Command(git, args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = workRoot, f, &stderr
 	err = cmd.Run()
+	if err == nil {
+		return nil
+	}
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
 		return fmt.Errorf("git diff --no-index: %w: %s", err, stderr.String())
